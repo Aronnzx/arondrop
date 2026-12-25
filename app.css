@@ -113,3 +113,19 @@ section > p {
 .leggero:disabled {
   color: var(--secondario);
 }
+
+#schede a {
+  display: block;
+  padding: 12px 0;
+  border-top: 1px solid var(--linea);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+#schede small {
+  display: block;
+  color: var(--secondario);
+  font-size: 14px;
+  font-weight: 400;
+}

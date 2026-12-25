@@ -2,7 +2,8 @@ import { archivio } from "./comune/archivio.js";
 import { codiceVecchio, daB64, leggiCodice, nuovaIdentita, segretoComune } from "./comune/cifra.js";
 import { Collegamento, viaFidata } from "./comune/collegamento.js";
 import { Corda } from "./comune/corda.js";
-import { Elenco, esito, inMovimento, pulsantiTesto } from "./comune/elenco.js";
+import { crea, Elenco, esito, inMovimento, pulsantiTesto } from "./comune/elenco.js";
+import { link } from "./comune/formati.js";
 import { Postino } from "./comune/postino.js";
 import { pulita, Scambio } from "./comune/scambio.js";
 import { scansiona } from "./scanner.js";
@@ -15,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const comeApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 
 const corda = new Corda($("corda"));
-let vista = null; // scelta a mano: "aiuto" | "scansiona"
+let vista = null; // scelta a mano: "aiuto" | "scansiona" | "schede"
 /** Il PC approvato: { pubblica, nome }. La sua chiave è fissata al primo abbinamento. */
 let pc = null;
 let identita, postino, collegamento, scambio, registrazione, iscrizione;
@@ -153,10 +154,11 @@ function mostra() {
 
   const conferma = collegamento?.stato === "conferma";
   const quale = conferma ? "conferma" : (vista ?? (pc ? "invia" : "abbina"));
-  for (const v of ["abbina", "conferma", "scansiona", "invia", "aiuto"]) $("v-" + v).hidden = v !== quale;
+  for (const v of ["abbina", "conferma", "scansiona", "invia", "schede", "aiuto"]) $("v-" + v).hidden = v !== quale;
   if (conferma) $("numero").textContent = collegamento.numero;
   $("b-aiuto").hidden = !pc || conferma;
-  $("b-aiuto").textContent = vista === "aiuto" ? "Indietro" : "Aiuto";
+  $("b-aiuto").textContent = vista === "aiuto" || vista === "schede" ? "Indietro" : "Aiuto";
+  $("dal-pc").hidden = !collegato;
   mostraInviti(collegato);
 }
 
@@ -247,6 +249,7 @@ async function collega(abbinamento) {
     iscrivi().catch(() => {});
   });
   collegamento.addEventListener("messaggio", ({ detail }) => {
+    if (detail.t === "appunti" || detail.t === "schede") return risposte.get(detail.t)?.(detail);
     if (detail.t !== "codice" || !leggiCodice(detail.codice)) return;
     codiceAltro = detail.codice;
     $("b-copia-codice").disabled = false;
@@ -420,6 +423,62 @@ $("componi").addEventListener("submit", (e) => {
   adatta();
 });
 
+$("scatta").addEventListener("change", (e) => {
+  const [foto] = e.target.files;
+  if (foto) {
+    // iOS chiama ogni scatto «image.jpg»: con data e ora si ritrova.
+    const due = (n) => String(n).padStart(2, "0");
+    const d = new Date();
+    const nome = `Foto ${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())} ${due(d.getHours())}.${due(d.getMinutes())}.${due(d.getSeconds())}`;
+    const est = { "image/png": "png", "image/heic": "heic" }[foto.type] ?? "jpg";
+    scambio.inviaFile(new File([foto], `${nome}.${est}`, { type: foto.type || "image/jpeg" }));
+  }
+  e.target.value = "";
+});
+
+// ---------- Cose da prendere dal PC ----------
+
+const risposte = new Map(); // tipo → chi aspetta la risposta
+
+function chiedi(domanda, risposta) {
+  return new Promise((ok) => {
+    const fine = (r) => {
+      clearTimeout(timer);
+      risposte.delete(risposta);
+      ok(r);
+    };
+    const timer = setTimeout(() => fine({ esito: "muto" }), 5000);
+    risposte.set(risposta, fine);
+    if (!collegamento.invia({ t: domanda })) fine({ esito: "muto" });
+  });
+}
+
+const PERCHE = {
+  negato: "Spento nelle Impostazioni del PC",
+  vuoto: "Non c'è testo copiato",
+  muto: "Aggiorna AronDrop sul PC",
+};
+
+$("b-appunti").addEventListener("click", async (e) => {
+  const { esito: come } = await chiedi("chiediAppunti", "appunti");
+  esito(e.target, come === "ok" ? "Arrivati qui sotto" : PERCHE[come]);
+});
+
+$("b-schede").addEventListener("click", async () => {
+  vista = "schede";
+  $("schede").replaceChildren();
+  $("n-schede").textContent = "Un attimo";
+  mostra();
+  const { esito: come, elenco: aperte = [] } = await chiedi("chiediSchede", "schede");
+  const buone = aperte.filter((s) => link(String(s.url)));
+  $("n-schede").textContent = come !== "ok" ? PERCHE[come] : buone.length ? "Tocca una pagina per continuarla qui." : "Nessuna pagina aperta.";
+  $("schede").replaceChildren(
+    ...buone.map((s) =>
+      crea("li", {}, crea("a", { href: link(s.url), target: "_blank", rel: "noopener noreferrer" }, String(s.titolo), crea("small", { textContent: new URL(s.url).hostname })))
+    )
+  );
+});
+
 for (const id of ["foto", "file"]) {
   $(id).addEventListener("change", (e) => {
     for (const f of [...e.target.files]) scambio.inviaFile(f);
@@ -430,7 +489,7 @@ for (const id of ["foto", "file"]) {
 $("b-salva-tutti").addEventListener("click", () => salva(daSalvare().reverse()));
 $("b-qui").addEventListener("click", () => collegamento.chiama());
 $("b-aiuto").addEventListener("click", () => {
-  vista = vista === "aiuto" ? null : "aiuto";
+  vista = vista === "aiuto" || vista === "schede" ? null : "aiuto";
   mostra();
 });
 

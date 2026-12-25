@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; connect-src 'self' wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; connect-src 'self' __RELAY__; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex" />
@@ -68,8 +68,13 @@
           <button class="pieno" id="b-invia" disabled>Invia</button>
         </form>
         <div class="scelte">
+          <label>Scatta<input type="file" id="scatta" accept="image/*" capture="environment" /></label>
           <label>Foto e video<input type="file" id="foto" accept="image/*,video/*" multiple /></label>
           <label>File<input type="file" id="file" multiple /></label>
+        </div>
+        <div class="scelte" id="dal-pc" hidden>
+          <button type="button" id="b-appunti">Appunti del PC</button>
+          <button type="button" id="b-schede">Schede del PC</button>
         </div>
 
         <aside id="notifiche" class="invito" hidden>
@@ -94,6 +99,12 @@
         </div>
         <ul class="elenco" id="elenco"></ul>
         <p class="vuoto" id="vuoto">Quello che mandi e ricevi appare qui.</p>
+      </section>
+
+      <section id="v-schede" hidden>
+        <h2>Aperte sul PC</h2>
+        <p id="n-schede" role="status"></p>
+        <ul class="elenco" id="schede"></ul>
       </section>
 
       <section id="v-aiuto" hidden>
