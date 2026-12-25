@@ -1,0 +1,406 @@
+@font-face {
+  font-family: Gabarito;
+  src: url("gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --notte: #231a4c;
+  --giallo: #ffcf3f;
+  --lilla: #d6cff3;
+  --viola: #5a3bf0;
+  --su-viola: #fff;
+  --carta: #f4f2fc;
+  --foglio: #fff;
+  --testo: #231a4c;
+  --secondario: #625a86;
+  --linea: #ddd8f0;
+  --errore: #b3213f;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --carta: #171130;
+    --foglio: #231b45;
+    --testo: #f2effe;
+    --secondario: #b2a8d8;
+    --linea: #3b3266;
+    --viola: #a493ff;
+    --su-viola: #171130;
+    --errore: #ff8fa5;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--carta);
+  color: var(--testo);
+  font: 400 16px/1.4 Gabarito, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  overflow-wrap: anywhere;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--viola);
+  outline-offset: 2px;
+}
+
+/* ---------- La scena: la corda e lo stato ---------- */
+.scena {
+  padding: 14px 20px 18px;
+  background: var(--lilla);
+  color: var(--notte);
+  transition: background-color 0.3s;
+}
+
+.scena[data-stato="collegato"] {
+  background: var(--giallo);
+}
+
+.scena header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.scena h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.scena header button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scena :focus-visible {
+  outline-color: var(--notte);
+}
+
+.corda {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 2px auto 0;
+  overflow: visible;
+}
+
+.corda .corpo,
+.corda .nodo {
+  fill: var(--notte);
+}
+
+.corda .schermo {
+  fill: #fff;
+}
+
+.corda .tratto,
+.corda .filo {
+  fill: none;
+  stroke: var(--notte);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.corda .filo {
+  stroke-width: 3.5;
+}
+
+.corda .sottile {
+  stroke-width: 2;
+}
+
+.corda .perla {
+  fill: #fff;
+  stroke: var(--notte);
+  stroke-width: 4;
+}
+
+.stato {
+  max-width: 420px;
+  margin: 6px auto 0;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.stato small {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.scena .stato + button {
+  display: block;
+  margin: 10px auto 0;
+}
+
+/* ---------- Comporre ---------- */
+.corpo-pagina {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.componi {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  border: 2px solid var(--linea);
+  border-radius: 14px;
+  background: var(--foglio);
+}
+
+.componi:focus-within {
+  border-color: var(--viola);
+}
+
+.componi textarea {
+  width: 100%;
+  min-height: 52px;
+  max-height: 180px;
+  padding: 13px 4px 13px 14px;
+  border: 0;
+  background: none;
+  line-height: 1.4;
+  outline: none;
+  resize: none;
+  field-sizing: content;
+}
+
+.componi textarea::placeholder {
+  color: var(--secondario);
+  opacity: 1;
+}
+
+.pieno {
+  align-self: end;
+  min-height: 44px;
+  margin: 4px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--viola);
+  color: var(--su-viola);
+  font-weight: 700;
+}
+
+.pieno:disabled {
+  background: var(--linea);
+  color: var(--secondario);
+  cursor: default;
+}
+
+.scelte {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.scelte > * {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--viola) 13%, var(--foglio));
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+
+.scelte input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.scelte > :has(input:focus-visible) {
+  outline: 3px solid var(--viola);
+  outline-offset: 2px;
+}
+
+/* ---------- Elenco ---------- */
+.capo-elenco {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: 16px;
+}
+
+.capo-elenco h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.leggero {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--viola);
+  font-weight: 600;
+}
+
+.elenco {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voce {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--linea);
+}
+
+.voce-corpo {
+  flex: 1;
+  min-width: 0;
+}
+
+.voce p {
+  margin: 0;
+}
+
+.voce-nome {
+  font-weight: 600;
+}
+
+.voce-testo {
+  display: -webkit-box;
+  max-height: 8.4em;
+  overflow: hidden;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.voce-dettagli {
+  color: var(--secondario);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.voce[data-stato="errore"] .voce-dettagli {
+  color: var(--errore);
+}
+
+.voce-segno {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--lilla);
+  color: var(--notte);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.voce[data-verso="giu"] .voce-segno {
+  background: var(--giallo);
+}
+
+.voce-segno img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.voce-pulsanti {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 4px;
+}
+
+.voce-pulsanti button {
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--secondario);
+  font-weight: 500;
+}
+
+.voce-pulsanti .primo {
+  color: var(--viola);
+  font-weight: 700;
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--linea);
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--linea);
+}
+
+progress::-webkit-progress-value {
+  background: var(--viola);
+}
+
+.vuoto {
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--linea);
+  color: var(--secondario);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scena {
+    transition: none;
+  }
+}

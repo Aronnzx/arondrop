@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; connect-src 'self' wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 wss://test.mosquitto.org:8081; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>AronDrop</title>
+    <meta name="description" content="Testi, link e file tra iPhone e PC." />
+    <meta name="theme-color" content="#d6cff3" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="AronDrop" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/180.png" />
+    <link rel="icon" href="icons/32.png" />
+    <link rel="stylesheet" href="comune/stile.css" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <section class="scena" data-stato="cerca">
+      <header>
+        <h1>AronDrop</h1>
+        <button type="button" id="b-aiuto" hidden>Aiuto</button>
+      </header>
+      <div id="corda"></div>
+      <p class="stato" id="stato" role="status">Un attimo</p>
+      <button type="button" class="pieno" id="b-qui" hidden>Usa qui</button>
+    </section>
+
+    <main class="corpo-pagina">
+      <section id="v-abbina" hidden>
+        <h2>Collega il PC</h2>
+        <p>In Brave, sul PC, clicca l'icona di AronDrop: appare un codice QR.</p>
+        <button type="button" class="pieno largo" id="b-scansiona">Inquadra il codice QR</button>
+        <form id="f-codice">
+          <label for="codice">Oppure incolla il codice</label>
+          <div class="componi">
+            <input id="codice" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+            <button class="pieno">Collega</button>
+          </div>
+          <p class="avviso" id="n-codice" role="status"></p>
+        </form>
+      </section>
+
+      <section id="v-scansiona" hidden>
+        <video id="video" playsinline muted></video>
+        <p id="n-scansiona" role="status">Inquadra il codice QR sullo schermo del PC.</p>
+        <button type="button" class="leggero" id="b-ferma">Annulla</button>
+      </section>
+
+      <section id="v-invia" hidden>
+        <form class="componi" id="componi">
+          <textarea id="testo" rows="1" placeholder="Scrivi o incolla per il PC" aria-label="Testo da inviare"></textarea>
+          <button class="pieno" id="b-invia" disabled>Invia</button>
+        </form>
+        <div class="scelte">
+          <label>Foto e video<input type="file" id="foto" accept="image/*,video/*" multiple /></label>
+          <label>File<input type="file" id="file" multiple /></label>
+        </div>
+
+        <aside id="notifiche" class="invito" hidden>
+          <p><b>Vuoi sapere quando il PC ti manda qualcosa?</b> Arriva una notifica anche con AronDrop chiuso.</p>
+          <button type="button" class="leggero" id="b-notifiche">Attiva le notifiche</button>
+        </aside>
+
+        <details id="installa" class="invito" hidden>
+          <summary>Mettilo nella schermata Home</summary>
+          <p>Si apre come un'app e può ricevere le notifiche.</p>
+          <ol>
+            <li><button type="button" class="leggero" id="b-copia-codice">Copia il codice</button></li>
+            <li>Tocca Condividi, poi «Aggiungi alla schermata Home».</li>
+            <li>Apri AronDrop dalla Home. Se chiede il codice, incollalo.</li>
+          </ol>
+          <button type="button" class="leggero" id="b-no-installa">Non mostrarlo più</button>
+        </details>
+
+        <div class="capo-elenco">
+          <h2>Trasferimenti</h2>
+          <button type="button" class="leggero" id="b-salva-tutti" hidden></button>
+        </div>
+        <ul class="elenco" id="elenco"></ul>
+        <p class="vuoto" id="vuoto">Quello che mandi e ricevi appare qui.</p>
+      </section>
+
+      <section id="v-aiuto" hidden>
+        <h2>Come funziona</h2>
+        <p>AronDrop collega questo iPhone al tuo PC. I file passano direttamente da uno all'altro, cifrati, senza fermarsi su un server.</p>
+        <p>Tieni AronDrop aperto durante un trasferimento: se cambi app, iOS lo mette in pausa e riprende quando torni.</p>
+        <p>I file ricevuti restano qui per 7 giorni. Tocca Salva per metterli in Foto o in File.</p>
+        <button type="button" class="leggero" id="b-scollega">Scollega dal PC</button>
+      </section>
+    </main>
+  </body>
+</html>
