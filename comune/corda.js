@@ -15,7 +15,8 @@ function forma(tag, attributi, padre) {
 }
 
 export class Corda {
-  #corda;
+  #svg;
+  #fili;
   #perla;
   #curva = LENTA.spento;
   #meta = LENTA.spento;
@@ -25,26 +26,52 @@ export class Corda {
   #fermo = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(contenitore) {
-    const svg = forma("svg", { viewBox: "0 0 320 104", class: "corda", "aria-hidden": "true" }, contenitore);
-    // PC
-    forma("rect", { x: 14, y: 26, width: 62, height: 42, rx: 5, class: "corpo" }, svg);
-    forma("rect", { x: 20, y: 32, width: 50, height: 30, rx: 2, class: "schermo" }, svg);
-    forma("path", { d: "M45 68v10M31 80h28", class: "tratto" }, svg);
-    // iPhone
-    forma("rect", { x: 260, y: 20, width: 36, height: 66, rx: 9, class: "corpo" }, svg);
-    forma("rect", { x: 264, y: 24, width: 28, height: 58, rx: 6, class: "schermo" }, svg);
-    forma("path", { d: "M274 77h8", class: "tratto sottile" }, svg);
+    const svg = (this.#svg = forma("svg", { viewBox: "0 0 320 104", class: "corda", "aria-hidden": "true" }, contenitore));
+    const sfumature = forma("defs", {}, svg);
+    const sfuma = (id, tipo, attributi, colori) => {
+      const g = forma(tipo, { id, ...attributi }, sfumature);
+      colori.forEach(([offset, colore, opacita = 1]) => forma("stop", { offset, "stop-color": colore, "stop-opacity": opacita }, g));
+    };
+    const giu = { x1: 0, y1: 0, x2: 0, y2: 1 };
+    sfuma("telaio", "linearGradient", giu, [[0, "#f7f5ff"], [0.5, "#b9aee6"], [1, "#7567b4"]]);
+    sfuma("spento", "linearGradient", { x1: 0, y1: 0, x2: 1, y2: 1 }, [[0, "#3a2d78"], [1, "#130c33"]]);
+    sfuma("acceso", "linearGradient", { x1: 0, y1: 0, x2: 1, y2: 1 }, [[0, "#fff0bd"], [0.45, "#ffc531"], [1, "#ee7d2b"]]);
+    sfuma("alone", "radialGradient", {}, [[0, "#ffd45c", 0.75], [1, "#ffd45c", 0]]);
 
-    this.#corda = forma("path", { class: "filo" }, svg);
-    forma("circle", { cx: A.x - 4, cy: A.y, r: 4.5, class: "nodo" }, svg);
-    forma("circle", { cx: B.x + 4, cy: B.y, r: 4.5, class: "nodo" }, svg);
-    this.#perla = forma("circle", { r: 8, class: "perla" }, svg);
+    const schermo = (r) => {
+      forma("rect", { ...r, fill: "url(#spento)" }, svg);
+      forma("rect", { ...r, fill: "url(#acceso)", class: "luce" }, svg);
+    };
+    // Aloni: la luce degli schermi accesi
+    forma("ellipse", { cx: 45, cy: 48, rx: 72, ry: 48, fill: "url(#alone)", class: "luce alone" }, svg);
+    forma("ellipse", { cx: 278, cy: 53, rx: 60, ry: 56, fill: "url(#alone)", class: "luce alone" }, svg);
+    // PC
+    forma("path", { d: "M39 68h12l2.5 12h-17z", fill: "#8073bd" }, svg);
+    forma("rect", { x: 28, y: 79, width: 34, height: 3.6, rx: 1.8, fill: "url(#telaio)" }, svg);
+    forma("rect", { x: 12, y: 24, width: 66, height: 46, rx: 6, fill: "url(#telaio)" }, svg);
+    schermo({ x: 14.5, y: 26.5, width: 61, height: 41, rx: 4 });
+    forma("path", { d: "M18.5 26.5h30l-22 41h-8a4 4 0 0 1-4-4v-33a4 4 0 0 1 4-4z", fill: "#fff", opacity: 0.1 }, svg);
+    // iPhone
+    forma("rect", { x: 259, y: 18, width: 38, height: 70, rx: 10, fill: "url(#telaio)" }, svg);
+    schermo({ x: 261.2, y: 20.2, width: 33.6, height: 65.6, rx: 8 });
+    forma("rect", { x: 272.5, y: 23.5, width: 11, height: 3.4, rx: 1.7, fill: "#0b0620" }, svg);
+    forma("path", { d: "M269 20.2h14l-21.8 44v-36a8 8 0 0 1 7.8-8z", fill: "#fff", opacity: 0.1 }, svg);
+
+    // Il cavo: guaina, anima e la luce che ci corre dentro
+    this.#fili = ["guaina", "filo", "corrente"].map((classe) => forma("path", { class: classe }, svg));
+    forma("circle", { cx: A.x - 3, cy: A.y, r: 4, class: "nodo" }, svg);
+    forma("circle", { cx: B.x + 4, cy: B.y, r: 4, class: "nodo" }, svg);
+    this.#perla = forma("g", { class: "perla" }, svg);
+    forma("circle", { r: 20, fill: "url(#alone)" }, this.#perla);
+    forma("circle", { r: 7, fill: "#fff" }, this.#perla);
+    forma("circle", { r: 3.6, fill: "#ffb21f" }, this.#perla);
     this.#perla.style.display = "none";
     this.#disegna();
   }
 
   /** @param {"collegato"|"cerca"|"spento"} stato */
   stato(stato) {
+    this.#svg.dataset.stato = stato;
     if (this.#meta === LENTA[stato]) return;
     this.#meta = LENTA[stato];
     this.#muovi();
@@ -84,10 +111,11 @@ export class Corda {
   #disegna() {
     const cx = (A.x + B.x) / 2;
     const cy = A.y + this.#curva;
-    this.#corda.setAttribute("d", `M${A.x} ${A.y}Q${cx} ${cy.toFixed(2)} ${B.x} ${B.y}`);
+    for (const f of this.#fili) f.setAttribute("d", `M${A.x} ${A.y}Q${cx} ${cy.toFixed(2)} ${B.x} ${B.y}`);
     if (this.#perlaA === null) return;
     const t = this.#perlaA, u = 1 - t;
-    this.#perla.setAttribute("cx", (u * u * A.x + 2 * u * t * cx + t * t * B.x).toFixed(2));
-    this.#perla.setAttribute("cy", (u * u * A.y + 2 * u * t * cy + t * t * B.y).toFixed(2));
+    const x = u * u * A.x + 2 * u * t * cx + t * t * B.x;
+    const y = u * u * A.y + 2 * u * t * cy + t * t * B.y;
+    this.#perla.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
   }
 }

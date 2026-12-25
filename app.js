@@ -144,7 +144,6 @@ function descrivi() {
 function mostra() {
   const collegato = collegamento?.stato === "collegato";
   document.querySelector(".scena").dataset.stato = collegato ? "collegato" : "cerca";
-  document.querySelector('meta[name="theme-color"]').content = collegato ? "#ffcf3f" : "#d6cff3";
   corda.stato(collegato ? "collegato" : collegamento ? "cerca" : "spento");
   const [titolo, sotto] = descrivi();
   const piccolo = document.createElement("small");

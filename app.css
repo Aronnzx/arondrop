@@ -4,13 +4,13 @@ body {
 }
 
 .scena {
-  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 20px) 20px
+  padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 20px) 44px
     calc(env(safe-area-inset-left) + 20px);
 }
 
 .scena .pieno {
-  background: var(--notte);
-  color: #fff;
+  background: linear-gradient(#ffe08a, var(--giallo));
+  color: var(--notte);
 }
 
 h2 {
@@ -128,4 +128,13 @@ section > p {
   color: var(--secondario);
   font-size: 14px;
   font-weight: 400;
+}
+
+/* Il numero di conferma: sei cifre da confrontare a colpo d'occhio */
+#v-conferma #numero {
+  padding: 18px 0;
+  border-radius: 22px;
+  background: var(--foglio);
+  box-shadow: var(--ombra);
+  text-align: center;
 }
