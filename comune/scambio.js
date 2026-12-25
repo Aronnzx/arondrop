@@ -69,7 +69,6 @@ class Cancello {
  */
 export class Scambio extends EventTarget {
   #collegamento;
-  #postino;
   #consegna;
   /** @type {Map<string, Voce>} */
   #voci = new Map();
@@ -81,17 +80,16 @@ export class Scambio extends EventTarget {
   #occupato = false;
   #ponte = 0;
 
-  /** @param {{collegamento, postino, consegna: (voce: Voce, contenuto: Blob) => Promise<void>}} opzioni */
-  constructor({ collegamento, postino, consegna }) {
+  /** @param {{collegamento, consegna: (voce: Voce, contenuto: Blob) => Promise<void>}} opzioni */
+  constructor({ collegamento, consegna }) {
     super();
     this.#collegamento = collegamento;
-    this.#postino = postino;
     this.#consegna = consegna;
     collegamento.addEventListener("aperto", () => this.#aperto());
     collegamento.addEventListener("chiuso", () => this.#chiuso());
     collegamento.addEventListener("messaggio", (e) => this.#messaggio(e.detail));
     collegamento.addEventListener("pezzo", (e) => this.#pezzo(e.detail));
-    postino.addEventListener("messaggio", (e) => this.#posta(e.detail));
+    collegamento.addEventListener("posta", (e) => this.#posta(e.detail));
   }
 
   // ---------- Elenco ----------
@@ -206,9 +204,9 @@ export class Scambio extends EventTarget {
   #presto(attesa = 3000) {
     clearTimeout(this.#ponte);
     this.#ponte = setTimeout(() => {
-      if (this.#collegamento.dati || !this.#postino.pronto) return;
+      if (this.#collegamento.dati || !this.#collegamento.relayPronto) return;
       for (const v of this.#testiFermi)
-        if (peso(v.testo) <= TESTO_PONTE) this.#postino.invia({ tipo: "testo", id: v.id, testo: v.testo });
+        if (peso(v.testo) <= TESTO_PONTE) this.#collegamento.mandaPosta({ tipo: "testo", id: v.id, testo: v.testo });
     }, attesa);
   }
 
@@ -289,7 +287,7 @@ export class Scambio extends EventTarget {
 
   #posta(m) {
     if (m.tipo === "testo") {
-      if (this.#testoArrivato(m)) this.#postino.invia({ tipo: "ok", id: m.id });
+      if (this.#testoArrivato(m)) this.#collegamento.mandaPosta({ tipo: "ok", id: m.id });
     } else if (m.tipo === "ok") {
       this.#testoConfermato(m.id);
     } else if (this.#testiFermi.length) {

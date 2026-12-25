@@ -52,5 +52,9 @@ export const archivio = {
 
   file: (id) => usa("file", "readonly", (c) => c.get(id)),
   salvaFile: (id, contenuto) => usa("file", "readwrite", (c) => c.put(contenuto, id)),
+  async svuota() {
+    await usa("voci", "readwrite", (c) => c.clear());
+    await usa("file", "readwrite", (c) => c.clear());
+  },
   togliFile: (id) => usa("file", "readwrite", (c) => c.delete(id)),
 };

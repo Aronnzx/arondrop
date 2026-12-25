@@ -49,6 +49,13 @@
         </form>
       </section>
 
+      <section id="v-conferma" hidden>
+        <h2>Conferma sul PC</h2>
+        <p>Sul PC deve apparire lo stesso numero. Se è uguale, clicca «Sì, il numero è uguale».</p>
+        <p id="numero"></p>
+        <button type="button" class="leggero" id="b-annulla-conferma">Annulla</button>
+      </section>
+
       <section id="v-scansiona" hidden>
         <video id="video" playsinline muted></video>
         <p id="n-scansiona" role="status">Inquadra il codice QR sullo schermo del PC.</p>
@@ -74,9 +81,9 @@
           <summary>Mettilo nella schermata Home</summary>
           <p>Si apre come un'app e può ricevere le notifiche.</p>
           <ol>
-            <li><button type="button" class="leggero" id="b-copia-codice">Copia il codice</button></li>
+            <li><button type="button" class="leggero" id="b-copia-codice" disabled>Copia un codice nuovo</button></li>
             <li>Tocca Condividi, poi «Aggiungi alla schermata Home».</li>
-            <li>Apri AronDrop dalla Home. Se chiede il codice, incollalo.</li>
+            <li>Apri AronDrop dalla Home, incolla il codice e conferma sul PC.</li>
           </ol>
           <button type="button" class="leggero" id="b-no-installa">Non mostrarlo più</button>
         </details>
@@ -93,7 +100,8 @@
         <h2>Come funziona</h2>
         <p>AronDrop collega questo iPhone al tuo PC. I file passano direttamente da uno all'altro, cifrati, senza fermarsi su un server.</p>
         <p>Tieni AronDrop aperto durante un trasferimento: se cambi app, iOS lo mette in pausa e riprende quando torni.</p>
-        <p>I file ricevuti restano qui per 7 giorni. Tocca Salva per metterli in Foto o in File.</p>
+        <p>Entrano solo i dispositivi che hai approvato sul PC. Per togliere questo iPhone puoi usare anche le Impostazioni di AronDrop sul PC.</p>
+        <p>I file ricevuti restano qui per 24 ore. Tocca Salva per metterli in Foto o in File.</p>
         <button type="button" class="leggero" id="b-scollega">Scollega dal PC</button>
       </section>
     </main>

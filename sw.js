@@ -4,8 +4,8 @@
  */
 import { archivio } from "./comune/archivio.js";
 
-const VERSIONE = "arondrop-768494d3cf79";
-const PAGINE = ["./","app.css","app.js","comune/archivio.js","comune/cifra.js","comune/collegamento.js","comune/corda.js","comune/elenco.js","comune/formati.js","comune/gabarito.woff2","comune/mqtt.js","comune/postino.js","comune/rete.js","comune/scambio.js","comune/stile.css","icons/180.png","icons/192.png","icons/32.png","lib/jsQR.js","manifest.webmanifest","scanner.js"];
+const VERSIONE = "arondrop-c6d67795cae0";
+const PAGINE = ["./","app.css","app.js","comune/archivio.js","comune/cifra.js","comune/collegamento.js","comune/corda.js","comune/elenco.js","comune/fiducia.js","comune/formati.js","comune/gabarito.woff2","comune/mqtt.js","comune/postino.js","comune/rete.js","comune/scambio.js","comune/stile.css","icons/180.png","icons/192.png","icons/32.png","lib/jsQR.js","manifest.webmanifest","scanner.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -18,12 +18,19 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches
-      .keys()
-      .then((nomi) => Promise.all(nomi.filter((n) => n.startsWith("arondrop-") && n !== VERSIONE).map((n) => caches.delete(n))))
-      .then(() => self.clients.claim())
+    (async () => {
+      const vecchie = (await caches.keys()).filter((n) => n.startsWith("arondrop-") && n !== VERSIONE);
+      await Promise.all(vecchie.map((n) => caches.delete(n)));
+      await self.clients.claim();
+      if (vecchie.length) ricarica(); // senza attenderla: la pagina nuova aspetta che questa fase finisca
+    })()
   );
 });
+
+/** Dopo un aggiornamento le pagine aperte passano subito alla versione nuova: la sicurezza non aspetta. */
+async function ricarica() {
+  for (const c of await self.clients.matchAll({ type: "window" })) c.navigate?.(c.url).catch(() => {});
+}
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);

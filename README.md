@@ -5,8 +5,10 @@ Si usa insieme all'estensione AronDrop per Brave, che mostra il codice QR per co
 
 Pagina online: https://aronnzx.github.io/arondrop/
 
-- Sito statico, senza server e senza dati raccolti.
-- Il codice di abbinamento sta dopo il `#` nell'indirizzo, quindi il browser non lo manda mai al sito.
+- Sito statico: qui c'è solo il codice della pagina, uguale per tutti. Nessun file, testo o chiave passa da GitHub.
+- Entrano solo i dispositivi approvati a mano sul PC. Il codice QR vale per un solo abbinamento e scade.
+- Ogni dispositivo ha una chiave privata non estraibile; la connessione parte solo dopo una stretta di
+  mano che autentica entrambi (ECDH P-256, impegno sul numero di conferma, impronte DTLS firmate).
 - I file passano da un dispositivo all'altro con WebRTC. Tre relay MQTT pubblici servono solo a farli
   trovare e vedono pacchetti cifrati con AES-256-GCM.
 

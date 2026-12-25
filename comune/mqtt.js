@@ -1,17 +1,18 @@
 import { nuovoId } from "./cifra.js";
 
 /** Tipi di pacchetto MQTT 3.1.1 usati qui (i 4 bit alti del primo byte). */
-const CONNECT = 1, CONNACK = 2, PUBLISH = 3, SUBSCRIBE = 8, SUBACK = 9, PINGREQ = 12, DISCONNECT = 14;
+const CONNECT = 1, CONNACK = 2, PUBLISH = 3, SUBSCRIBE = 8, SUBACK = 9, UNSUBSCRIBE = 10, PINGREQ = 12, DISCONNECT = 14;
 
 const VITA = 180; // secondi dopo i quali il relay ci dà per persi
 const BATTITO = 45_000;
 const SILENZIO = 110_000;
 const MASSIMO = 256 * 1024;
 
-const testo = new TextEncoder();
+const codifica = new TextEncoder();
+const decodifica = new TextDecoder();
 
 function stringa(s) {
-  const b = testo.encode(s);
+  const b = codifica.encode(s);
   return [b.length >> 8, b.length & 255, ...b];
 }
 
@@ -35,14 +36,15 @@ function pacchetto(tipo, bandiere, ...parti) {
 }
 
 /**
- * Client MQTT 3.1.1 su WebSocket ridotto all'osso: un solo argomento ascoltato, QoS 0,
+ * Client MQTT 3.1.1 su WebSocket ridotto all'osso: QoS 0, più argomenti ascoltati,
  * riconnessione automatica con attese crescenti.
  */
 export class ClienteMqtt {
   #indirizzo;
-  #argomento;
   #alMessaggio;
   #alCambio;
+  #argomenti = new Set();
+  #numero = 0;
   #presa = null;
   #avanzo = new Uint8Array(0);
   #ultimo = 0;
@@ -52,9 +54,9 @@ export class ClienteMqtt {
   #spento = false;
   pronto = false;
 
-  constructor(indirizzo, { argomento, alMessaggio, alCambio }) {
+  /** @param {{alMessaggio: (argomento: string, corpo: Uint8Array) => void, alCambio: (c: ClienteMqtt) => void}} o */
+  constructor(indirizzo, { alMessaggio, alCambio }) {
     this.#indirizzo = indirizzo;
-    this.#argomento = argomento;
     this.#alMessaggio = alMessaggio;
     this.#alCambio = alCambio;
     this.#apri();
@@ -123,23 +125,35 @@ export class ClienteMqtt {
     this.#avanzo = dati.slice(qui);
   }
 
+  #iscrivi(argomenti) {
+    this.#numero = (this.#numero % 65_535) + 1;
+    const richieste = argomenti.flatMap((a) => [...stringa(a), 0]);
+    this.#presa.send(pacchetto(SUBSCRIBE, 2, [this.#numero >> 8, this.#numero & 255], richieste));
+  }
+
+  #attivo(scadenza) {
+    clearTimeout(scadenza);
+    if (this.pronto) return;
+    this.#errori = 0;
+    this.pronto = true;
+    clearInterval(this.#battito);
+    this.#battito = setInterval(() => this.#controlla(), BATTITO);
+    this.#alCambio(this);
+  }
+
   #tratta(primo, corpo, scadenza) {
     const tipo = primo >> 4;
     if (tipo === CONNACK) {
       if (corpo[1] !== 0) throw new Error("connessione rifiutata");
-      this.#presa.send(pacchetto(SUBSCRIBE, 2, [0, 1], stringa(this.#argomento), [0]));
+      if (this.#argomenti.size) this.#iscrivi([...this.#argomenti]);
+      else this.#attivo(scadenza);
     } else if (tipo === SUBACK) {
-      if (corpo[2] === 128) throw new Error("ascolto rifiutato");
-      clearTimeout(scadenza);
-      this.#errori = 0;
-      this.pronto = true;
-      clearInterval(this.#battito);
-      this.#battito = setInterval(() => this.#controlla(), BATTITO);
-      this.#alCambio(this);
+      if (corpo.subarray(2).includes(128)) throw new Error("ascolto rifiutato");
+      this.#attivo(scadenza);
     } else if (tipo === PUBLISH) {
       const nome = (corpo[0] << 8) | corpo[1];
       const qos = (primo >> 1) & 3;
-      this.#alMessaggio(corpo.slice(2 + nome + (qos ? 2 : 0)));
+      this.#alMessaggio(decodifica.decode(corpo.subarray(2, 2 + nome)), corpo.slice(2 + nome + (qos ? 2 : 0)));
     }
   }
 
@@ -173,6 +187,17 @@ export class ClienteMqtt {
     if (this.#spento || this.#presa) return;
     this.#errori = 0;
     this.#apri();
+  }
+
+  ascolta(argomento) {
+    this.#argomenti.add(argomento);
+    if (this.pronto) this.#iscrivi([argomento]);
+  }
+
+  lascia(argomento) {
+    if (!this.#argomenti.delete(argomento) || !this.pronto) return;
+    this.#numero = (this.#numero % 65_535) + 1;
+    this.#presa.send(pacchetto(UNSUBSCRIBE, 2, [this.#numero >> 8, this.#numero & 255], stringa(argomento)));
   }
 
   pubblica(argomento, corpo) {

@@ -18,7 +18,7 @@ function caricaLettore() {
  * Cerca con la fotocamera un QR di AronDrop.
  * @param {HTMLVideoElement} video
  * @param {AbortSignal} segnale
- * @returns {Promise<string|null>} il codice, oppure null se la ricerca è stata annullata
+ * @returns {Promise<{codice: string, impronta: string}|null>} oppure null se la ricerca è stata annullata
  */
 export async function scansiona(video, segnale) {
   const flusso = await navigator.mediaDevices.getUserMedia({

@@ -1,23 +1,24 @@
 import { archivio } from "./comune/archivio.js";
-import { Chiavi, daB64, leggiCodice } from "./comune/cifra.js";
-import { Collegamento } from "./comune/collegamento.js";
+import { codiceVecchio, daB64, leggiCodice, nuovaIdentita, segretoComune } from "./comune/cifra.js";
+import { Collegamento, viaFidata } from "./comune/collegamento.js";
 import { Corda } from "./comune/corda.js";
 import { Elenco, esito, inMovimento, pulsantiTesto } from "./comune/elenco.js";
 import { Postino } from "./comune/postino.js";
 import { pulita, Scambio } from "./comune/scambio.js";
 import { scansiona } from "./scanner.js";
 
-const GIORNI = 7;
+const CONSERVA = 24 * 3600_000; // i file ricevuti restano nella pagina un giorno
+const DURATA_CODICE = 10 * 60_000;
 const ANTEPRIMA = 40_000_000; // immagini più grandi restano senza miniatura
 
 const $ = (id) => document.getElementById(id);
 const comeApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 
 const corda = new Corda($("corda"));
-let codice = null;
 let vista = null; // scelta a mano: "aiuto" | "scansiona"
-let nomePc = null;
-let postino, collegamento, scambio, registrazione, iscrizione;
+/** Il PC approvato: { pubblica, nome }. La sua chiave è fissata al primo abbinamento. */
+let pc = null;
+let identita, postino, collegamento, scambio, registrazione, iscrizione;
 const contenuti = new Map(); // id → Blob ricevuto
 const miniature = new Map(); // id → indirizzo della miniatura
 const salvati = new Set(); // file già passati a Foto o File
@@ -122,31 +123,39 @@ function conMiniatura(voce, contenuto) {
 // ---------- Stato ----------
 
 function descrivi() {
-  if (!codice) return ["Nessun PC collegato"];
-  const pc = nomePc ?? "PC";
+  if (!collegamento) return ["Nessun PC collegato"];
+  const nome = pc?.nome ?? "PC";
   const { stato, motivo } = collegamento;
-  if (stato === "collegato") return [`Collegato a ${pc}`];
+  if (stato === "collegato") return [`Collegato a ${nome}`];
+  if (stato === "conferma") return ["Manca la tua conferma"];
   if (stato === "altrove") return ["AronDrop è aperto in un'altra finestra"];
   if (motivo === "relay") return ["Nessuna connessione", "Controlla Internet sull'iPhone."];
-  if (motivo === "assente") return [`${pc} non risponde`, "Accendi il PC e apri Brave. Quello che mandi parte da solo."];
+  if (motivo === "assente") {
+    return pc
+      ? [`${nome} non risponde`, "Accendi il PC e apri Brave. Quello che mandi parte da solo."]
+      : ["Il codice non è più valido", "Vale una volta sola e per 10 minuti: inquadra quello che c'è ora sul PC."];
+  }
+  if (motivo === "falso") return ["Collegamento bloccato", "Ha risposto un dispositivo che non è il tuo PC."];
   if (motivo === "rete") return ["La rete blocca il collegamento diretto", "Metti iPhone e PC sulla stessa Wi-Fi. Intanto i testi passano."];
-  return [`Cerco ${pc}`];
+  return [`Cerco ${nome}`];
 }
 
 function mostra() {
   const collegato = collegamento?.stato === "collegato";
   document.querySelector(".scena").dataset.stato = collegato ? "collegato" : "cerca";
   document.querySelector('meta[name="theme-color"]').content = collegato ? "#ffcf3f" : "#d6cff3";
-  corda.stato(collegato ? "collegato" : codice ? "cerca" : "spento");
+  corda.stato(collegato ? "collegato" : collegamento ? "cerca" : "spento");
   const [titolo, sotto] = descrivi();
   const piccolo = document.createElement("small");
   piccolo.textContent = sotto ?? "";
   $("stato").replaceChildren(titolo, ...(sotto ? [piccolo] : []));
   $("b-qui").hidden = collegamento?.stato !== "altrove";
 
-  const quale = vista ?? (codice ? "invia" : "abbina");
-  for (const v of ["abbina", "scansiona", "invia", "aiuto"]) $("v-" + v).hidden = v !== quale;
-  $("b-aiuto").hidden = !codice;
+  const conferma = collegamento?.stato === "conferma";
+  const quale = conferma ? "conferma" : (vista ?? (pc ? "invia" : "abbina"));
+  for (const v of ["abbina", "conferma", "scansiona", "invia", "aiuto"]) $("v-" + v).hidden = v !== quale;
+  if (conferma) $("numero").textContent = collegamento.numero;
+  $("b-aiuto").hidden = !pc || conferma;
   $("b-aiuto").textContent = vista === "aiuto" ? "Indietro" : "Aiuto";
   mostraInviti(collegato);
 }
@@ -188,7 +197,13 @@ $("b-notifiche").addEventListener("click", async () => {
   mostra();
 });
 
-$("b-copia-codice").addEventListener("click", (e) => copia(codice, e.target));
+// iOS permette di copiare solo nell'istante del tocco: il codice va chiesto al PC un attimo prima.
+let codiceAltro = null;
+$("installa").addEventListener("toggle", (e) => {
+  $("b-copia-codice").disabled = true;
+  if (e.target.open) collegamento?.invia({ t: "altroDispositivo" });
+});
+$("b-copia-codice").addEventListener("click", (e) => copia(codiceAltro, e.target));
 $("b-no-installa").addEventListener("click", () => {
   $("installa").dataset.chiuso = "si";
   archivio.scrivi("senzaInvito", true);
@@ -197,36 +212,94 @@ $("b-no-installa").addEventListener("click", () => {
 
 // ---------- Abbinamento ----------
 
-async function collega(nuovo) {
-  if (collegamento) {
-    collegamento.chiudi();
-    postino.chiudi();
-  }
-  if (nuovo !== (await archivio.leggi("codice"))) {
-    nomePc = null;
-    await archivio.scrivi("codice", nuovo);
-    await archivio.scrivi("nomePc", null);
-  }
-  codice = nuovo;
-  // Il codice resta dopo il #: non arriva mai al sito, ma «Aggiungi alla schermata Home» lo conserva.
-  history.replaceState(null, "", "#k=" + codice);
+function spegni() {
+  collegamento?.chiudi();
+  postino?.chiudi();
+  collegamento = postino = undefined;
+}
 
-  postino = new Postino(await Chiavi.da(codice), "tel");
-  collegamento = new Collegamento({ io: "tel", postino, saluto: () => ({ nome: nomeDispositivo(), push: iscrizione ?? null }) });
-  scambio = new Scambio({ collegamento, postino, consegna });
+/**
+ * Si collega al PC approvato oppure, con un codice appena letto, ne abbina uno.
+ * @param {{codice: string, impronta: string}|null} abbinamento
+ */
+async function collega(abbinamento) {
+  spegni();
+  identita ??= (await archivio.leggi("identita")) ?? null;
+  if (!identita) {
+    identita = await nuovaIdentita();
+    await archivio.scrivi("identita", identita);
+  }
+  postino = new Postino();
+  collegamento = new Collegamento({
+    io: "tel",
+    postino,
+    identita,
+    saluto: () => ({ nome: nomeDispositivo(), push: iscrizione ?? null }),
+    alBenvenuto,
+  });
+  scambio = new Scambio({ collegamento, consegna });
 
   collegamento.addEventListener("stato", mostra);
   collegamento.addEventListener("ciao", ({ detail }) => {
-    nomePc = String(detail.nome ?? "PC").slice(0, 40);
-    archivio.scrivi("nomePc", nomePc);
+    pc.nome = String(detail.nome ?? "PC").slice(0, 40);
+    archivio.scrivi("pc", pc);
     mostra();
     iscrivi().catch(() => {});
   });
+  collegamento.addEventListener("messaggio", ({ detail }) => {
+    if (detail.t !== "codice" || !leggiCodice(detail.codice)) return;
+    codiceAltro = detail.codice;
+    $("b-copia-codice").disabled = false;
+  });
+  collegamento.addEventListener("rifiutato", async () => {
+    await archivio.scrivi("abbinamento", null);
+    if (pc) return collega(null); // resta valido il PC di prima
+    spegni();
+    $("n-codice").textContent = "Hai bloccato questo iPhone dal PC. Se era il tuo, inquadra il nuovo codice.";
+    mostra();
+  });
+  collegamento.addEventListener("tolto", () => scollega("Questo iPhone è stato tolto dal PC. Per ricollegarlo inquadra un nuovo codice."));
   scambio.addEventListener("voce", ({ detail }) => alCambio(detail));
+
+  if (abbinamento) {
+    const casella = await postino.casella(daB64(abbinamento.codice), "tel");
+    collegamento.aggiungi({ casella, pubblica: null, attesa: abbinamento.impronta });
+  } else {
+    const segreto = await segretoComune(identita.privata, pc.pubblica);
+    collegamento.aggiungi(await viaFidata(postino, "tel", segreto, pc.pubblica));
+  }
   scambio.ripristina(await caricaVoci());
   vista = null;
   mostra();
   mostraElenco();
+}
+
+/** Il PC ha detto sì. Al primo abbinamento si fissa la sua chiave e si passa al canale privato. */
+async function alBenvenuto({ altra, segreto }, via) {
+  if (via.pubblica) return;
+  pc = { pubblica: altra, nome: "PC" };
+  await archivio.scrivi("pc", pc);
+  await archivio.scrivi("abbinamento", null);
+  collegamento.togli(via);
+  collegamento.aggiungi(await viaFidata(postino, "tel", segreto, altra));
+}
+
+/** Dimentica il PC, l'identità di questo iPhone e tutto ciò che è rimasto nella pagina. */
+async function scollega(messaggio = "") {
+  for (const v of scambio.voci) scambio.togli(v.id);
+  spegni();
+  pc = identita = null;
+  await archivio.svuota();
+  for (const chiave of ["pc", "identita", "abbinamento"]) await archivio.scrivi(chiave, null);
+  vista = null;
+  $("n-codice").textContent = messaggio;
+  mostra();
+}
+
+async function abbina(letto) {
+  // Il codice resta il tempo dell'abbinamento: serve se iOS ricarica la pagina prima della conferma.
+  await archivio.scrivi("abbinamento", { ...letto, quando: Date.now() });
+  await collega(letto);
 }
 
 function nomeDispositivo() {
@@ -241,7 +314,7 @@ async function consegna(voce, contenuto) {
 }
 
 async function caricaVoci() {
-  const limite = Date.now() - GIORNI * 86_400_000;
+  const limite = Date.now() - CONSERVA;
   const buone = [];
   for (const v of await archivio.voci()) {
     if (v.quando < limite) {
@@ -284,11 +357,16 @@ function alCambio({ voce, cosa }) {
   mostraElenco();
 }
 
+const avvisoCodice = (testo) =>
+  codiceVecchio(testo)
+    ? "Questo codice è della vecchia versione. Aggiorna l'estensione AronDrop sul PC, poi inquadra il nuovo QR."
+    : "Il codice non è completo. Copialo di nuovo dal PC.";
+
 $("f-codice").addEventListener("submit", (e) => {
   e.preventDefault();
   const letto = leggiCodice($("codice").value);
-  if (letto) collega(letto);
-  else $("n-codice").textContent = "Il codice non è completo. Copialo di nuovo dal PC o da Safari.";
+  $("n-codice").textContent = letto ? "" : avvisoCodice($("codice").value);
+  if (letto) abbina(letto);
 });
 
 let ricerca = null;
@@ -299,7 +377,7 @@ $("b-scansiona").addEventListener("click", async () => {
   try {
     const letto = await scansiona($("video"), ricerca.signal);
     vista = null;
-    if (letto) return collega(letto);
+    if (letto) return abbina(letto);
   } catch (errore) {
     vista = null;
     $("n-codice").textContent =
@@ -311,13 +389,16 @@ $("b-scansiona").addEventListener("click", async () => {
 });
 $("b-ferma").addEventListener("click", () => ricerca?.abort());
 
-$("b-scollega").addEventListener("click", async () => {
-  if (!confirm("Scollegare questo iPhone dal PC? Dovrai inquadrare di nuovo il codice QR.")) return;
-  collegamento.chiudi();
-  postino.chiudi();
-  await archivio.scrivi("codice", null);
-  history.replaceState(null, "", location.pathname);
-  location.reload();
+$("b-scollega").addEventListener("click", () => {
+  if (!confirm("Scollegare questo iPhone dal PC? I file che non hai salvato vengono cancellati.")) return;
+  collegamento.invia({ t: "miTolgo" });
+  setTimeout(scollega, 200); // il tempo di far partire il messaggio
+});
+$("b-annulla-conferma").addEventListener("click", async () => {
+  await archivio.scrivi("abbinamento", null);
+  if (pc) return collega(null);
+  spegni();
+  mostra();
 });
 
 // ---------- Invio ----------
@@ -372,9 +453,19 @@ window.addEventListener("online", risveglio);
 window.addEventListener("pageshow", (e) => e.persisted && location.reload());
 window.addEventListener("pagehide", () => collegamento?.chiudi());
 window.addEventListener("hashchange", () => {
-  const letto = leggiCodice(location.hash);
-  if (letto && letto !== codice) collega(letto);
+  const letto = dallIndirizzo();
+  if (letto) abbina(letto);
 });
+
+/** Legge il codice dopo il # e lo toglie subito: non deve restare nella cronologia né tra le schede sincronizzate. */
+function dallIndirizzo() {
+  const { hash, pathname } = location;
+  if (!hash) return null;
+  history.replaceState(null, "", pathname);
+  const letto = leggiCodice(hash);
+  if (!letto && hash.startsWith("#k=")) $("n-codice").textContent = avvisoCodice(hash);
+  return letto;
+}
 
 // ---------- Avvio ----------
 
@@ -391,8 +482,11 @@ if ("serviceWorker" in navigator) {
 }
 
 if (await archivio.leggi("senzaInvito").catch(() => false)) $("installa").dataset.chiuso = "si";
-nomePc = (await archivio.leggi("nomePc").catch(() => null)) ?? null;
-const iniziale = leggiCodice(location.hash) ?? (await archivio.leggi("codice").catch(() => null));
-if (iniziale) await collega(iniziale);
+pc = (await archivio.leggi("pc").catch(() => null)) ?? null;
+const appenaLetto = dallIndirizzo();
+const inSospeso = await archivio.leggi("abbinamento").catch(() => null);
+if (appenaLetto) await abbina(appenaLetto);
+else if (inSospeso && Date.now() - inSospeso.quando < DURATA_CODICE) await collega(inSospeso);
+else if (pc) await collega(null);
 else mostra();
 navigator.storage?.persist?.().catch(() => {});
