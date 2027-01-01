@@ -2,12 +2,20 @@
   "name": "AronDrop",
   "short_name": "AronDrop",
   "lang": "it",
-  "description": "Testi, link e file tra iPhone e PC.",
+  "description": "AronDrop 1.5.0 — testi, link e file tra iPhone e PC.",
   "display": "standalone",
-  "background_color": "#1f1554",
-  "theme_color": "#1f1554",
+  "background_color": "#081426",
+  "theme_color": "#081426",
   "icons": [
-    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

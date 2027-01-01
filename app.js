@@ -4,6 +4,7 @@ import { Collegamento, viaFidata } from "./comune/collegamento.js";
 import { Corda } from "./comune/corda.js";
 import { crea, Elenco, esito, inMovimento, pulsantiTesto } from "./comune/elenco.js";
 import { link } from "./comune/formati.js";
+import { Extra15 } from "./comune/extra15.js";
 import { Postino } from "./comune/postino.js";
 import { pulita, Scambio } from "./comune/scambio.js";
 import { scansiona } from "./scanner.js";
@@ -80,17 +81,21 @@ const elenco = new Elenco($("elenco"), $("vuoto"), {
   togli: (id) => scambio.togli(id),
   immagine: (v) => miniature.get(v.id) ?? null,
   pulsanti(v) {
-    if (v.genere === "testo") return pulsantiTesto(v, { copia, apri });
-    if (contenuti.has(v.id)) return [{ testo: salvati.has(v.id) ? "Salva di nuovo" : "Salva", primo: true, fai: () => salva([v]) }];
-    return [];
+    const base = v.genere === "testo" ? pulsantiTesto(v, { copia, apri })
+      : contenuti.has(v.id) ? [{ testo: salvati.has(v.id) ? "Salva di nuovo" : "Salva", primo: true, fai: () => salva([v]) }]
+      : [];
+    return [...base, ...extra15.pulsanti(v)];
   },
 });
 
-const daSalvare = () => scambio.voci.filter((v) => contenuti.has(v.id) && !salvati.has(v.id));
+const daSalvare = (voci = extra15.voci(scambio?.voci ?? [])) => voci.filter((v) => contenuti.has(v.id) && !salvati.has(v.id));
 
 function mostraElenco() {
-  elenco.mostra(scambio.voci);
-  const n = daSalvare().length;
+  if (!scambio) return;
+  const tutte = scambio.voci, visibili = extra15.voci(tutte);
+  $("vuoto").textContent = tutte.length && !visibili.length ? "Nessun trasferimento corrisponde ai filtri." : "Quello che mandi e ricevi appare qui.";
+  elenco.mostra(visibili);
+  const n = daSalvare(visibili).length;
   $("b-salva-tutti").hidden = n < 2;
   $("b-salva-tutti").textContent = `Salva tutti (${n})`;
   mostraPerla();
@@ -118,6 +123,8 @@ async function restaAcceso(si) {
 
 function conMiniatura(voce, contenuto) {
   contenuti.set(voce.id, contenuto);
+  if (miniature.has(voce.id)) URL.revokeObjectURL(miniature.get(voce.id));
+  miniature.delete(voce.id);
   if (voce.tipo.startsWith("image/") && voce.misura < ANTEPRIMA) miniature.set(voce.id, URL.createObjectURL(contenuto));
 }
 
@@ -158,6 +165,7 @@ function mostra() {
   $("b-aiuto").hidden = !pc || conferma;
   $("b-aiuto").textContent = vista === "aiuto" || vista === "schede" ? "Indietro" : "Aiuto";
   $("dal-pc").hidden = !collegato;
+  extra15.connessione(collegato);
   mostraInviti(collegato);
 }
 
@@ -271,6 +279,7 @@ async function collega(abbinamento) {
     collegamento.aggiungi(await viaFidata(postino, "tel", segreto, pc.pubblica));
   }
   scambio.ripristina(await caricaVoci());
+  extra15.ripulisci(scambio.voci);
   vista = null;
   mostra();
   mostraElenco();
@@ -288,9 +297,10 @@ async function alBenvenuto({ altra, segreto }, via) {
 
 /** Dimentica il PC, l'identità di questo iPhone e tutto ciò che è rimasto nella pagina. */
 async function scollega(messaggio = "") {
-  for (const v of scambio.voci) scambio.togli(v.id);
+  for (const v of scambio?.voci ?? []) scambio.togli(v.id);
   spegni();
   pc = identita = null;
+  await extra15.reset();
   await archivio.svuota();
   for (const chiave of ["pc", "identita", "abbinamento"]) await archivio.scrivi(chiave, null);
   vista = null;
@@ -349,7 +359,9 @@ function alCambio({ voce, cosa }) {
   if (cosa === "tolta") {
     archivio.togliVoce(voce.id);
     archivio.togliFile(voce.id);
+    extra15.rimuovi(voce.id);
     contenuti.delete(voce.id);
+    salvati.delete(voce.id);
     if (miniature.has(voce.id)) URL.revokeObjectURL(miniature.get(voce.id));
     miniature.delete(voce.id);
   } else {
@@ -414,6 +426,23 @@ function adatta() {
   testo.style.height = testo.scrollHeight + "px";
 }
 
+// Il pannello locale non legge gli appunti o trasmette contenuti senza un gesto esplicito.
+const extra15 = new Extra15({
+  elencoPrima: document.querySelector("#v-invia .capo-elenco") ?? $("elenco"),
+  leggi: () => archivio.leggi("extra15-organizzazione"),
+  scrivi: (v) => archivio.scrivi("extra15-organizzazione", v),
+  aggiorna: mostraElenco,
+  componi: (v) => {
+    testo.value = testo.value.trim() ? testo.value + "\n\n" + v : v;
+    adatta();
+    testo.focus();
+  },
+  focusComponi: () => testo.focus(),
+  inviaFile: (f) => pc && scambio ? scambio.inviaFile(f) : null,
+  contenuto: (id) => contenuti.get(id),
+  chiediAppunti: () => chiediAppunti(),
+});
+
 testo.addEventListener("input", adatta);
 $("componi").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -448,7 +477,7 @@ function chiedi(domanda, risposta) {
     };
     const timer = setTimeout(() => fine({ esito: "muto" }), 5000);
     risposte.set(risposta, fine);
-    if (!collegamento.invia({ t: domanda })) fine({ esito: "muto" });
+    if (!collegamento?.invia({ t: domanda })) fine({ esito: "muto" });
   });
 }
 
@@ -458,8 +487,14 @@ const PERCHE = {
   muto: "Aggiorna AronDrop sul PC",
 };
 
+// Richieste simultanee dagli strumenti rapidi e dalla barra originale condividono la risposta.
+let richiestaAppunti = null;
+function chiediAppunti() {
+  richiestaAppunti ??= chiedi("chiediAppunti", "appunti").finally(() => { richiestaAppunti = null; });
+  return richiestaAppunti;
+}
 $("b-appunti").addEventListener("click", async (e) => {
-  const { esito: come } = await chiedi("chiediAppunti", "appunti");
+  const { esito: come } = await chiediAppunti();
   esito(e.target, come === "ok" ? "Arrivati qui sotto" : PERCHE[come]);
 });
 
@@ -509,7 +544,7 @@ function risveglio() {
 document.addEventListener("visibilitychange", risveglio);
 window.addEventListener("online", risveglio);
 window.addEventListener("pageshow", (e) => e.persisted && location.reload());
-window.addEventListener("pagehide", () => collegamento?.chiudi());
+window.addEventListener("pagehide", () => { extra15.chiudiAnteprima(); collegamento?.chiudi(); });
 window.addEventListener("hashchange", () => {
   const letto = dallIndirizzo();
   if (letto) abbina(letto);
@@ -539,6 +574,7 @@ if ("serviceWorker" in navigator) {
     .catch(() => {});
 }
 
+await extra15.carica();
 if (await archivio.leggi("senzaInvito").catch(() => false)) $("installa").dataset.chiuso = "si";
 pc = (await archivio.leggi("pc").catch(() => null)) ?? null;
 const appenaLetto = dallIndirizzo();

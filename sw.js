@@ -4,8 +4,8 @@
  */
 import { archivio } from "./comune/archivio.js";
 
-const VERSIONE = "arondrop-1ed40bfba524";
-const PAGINE = ["./","app.css","app.js","comune/archivio.js","comune/cifra.js","comune/collegamento.js","comune/corda.js","comune/elenco.js","comune/fiducia.js","comune/formati.js","comune/gabarito.woff2","comune/mqtt.js","comune/postino.js","comune/rete.js","comune/scambio.js","comune/stile.css","icons/180.png","icons/192.png","icons/32.png","lib/jsQR.js","manifest.webmanifest","scanner.js"];
+const VERSIONE = "arondrop-1.5.0";
+const PAGINE = ["./","app.css","app.js","comune/archivio.js","comune/cifra.js","comune/collegamento.js","comune/corda.js","comune/elenco.js","comune/extra15.js","comune/fiducia.js","comune/formati.js","comune/gabarito.woff2","comune/mqtt.js","comune/postino.js","comune/rete.js","comune/scambio.js","comune/stile.css","icons/180.png","icons/192.png","icons/512.png","icons/32.png","lib/jsQR.js","manifest.webmanifest","scanner.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
