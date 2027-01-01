@@ -171,41 +171,73 @@ function mostra() {
 
 // ---------- Notifiche e schermata Home ----------
 
+let errorePush = "";
+let attesaPush = false;
+
 function mostraInviti(collegato) {
   const possibili = comeApp && "PushManager" in window && "Notification" in window;
-  $("notifiche").hidden = !(possibili && collegato && collegamento.altro?.vapid && Notification.permission === "default");
+  const invito = $("notifiche"), bottone = $("b-notifiche");
+  invito.hidden = !(possibili && collegato && collegamento.altro?.vapid);
+  if (!invito.hidden) {
+    const permesso = Notification.permission;
+    bottone.disabled = attesaPush || !registrazione || permesso === "denied";
+    bottone.textContent = permesso === "default" ? "Attiva notifiche" : "Ricollega notifiche";
+    invito.querySelector("p").textContent = errorePush || (
+      permesso === "denied" ? "Notifiche bloccate: apri Impostazioni > Notifiche > AronDrop." :
+      !registrazione ? "Preparazione delle notifiche..." :
+      iscrizione ? "Iscrizione presente. Se non ricevi avvisi, ricollega e prova dal PC." :
+      permesso === "granted" ? "Permesso attivo, iscrizione mancante: tocca Ricollega notifiche." :
+      "Ricevi gli avvisi del PC anche quando AronDrop e chiuso."
+    );
+  }
   const iOS = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   $("installa").hidden = !(iOS && !comeApp && collegato && !$("installa").dataset.chiuso);
 }
 
-/** Rinnova l'iscrizione alle notifiche se il PC ha cambiato chiave (nuovo abbinamento). */
-async function iscrivi() {
-  const vapid = collegamento.altro?.vapid;
-  if (!registrazione || !vapid || Notification.permission !== "granted") return;
+/** Legge la registrazione esistente; soltanto un tocco esplicito puo crearla o sostituirla. */
+async function iscrivi({ manuale = false } = {}) {
+  const conn = collegamento;
+  const vapid = conn?.altro?.vapid;
+  if (!comeApp || !registrazione || !vapid || !("Notification" in window) || Notification.permission !== "granted") return;
   const chiave = daB64(vapid);
   let attuale = await registrazione.pushManager.getSubscription();
   const suaChiave = attuale?.options.applicationServerKey;
-  if (attuale && suaChiave && new Uint8Array(suaChiave).some((b, i) => b !== chiave[i])) {
+  if (attuale && suaChiave && (suaChiave.byteLength !== chiave.length || new Uint8Array(suaChiave).some((b, i) => b !== chiave[i]))) {
+    iscrizione = undefined;
+    if (!manuale) { mostra(); return; }
     await attuale.unsubscribe();
     attuale = null;
   }
+  if (!attuale && !manuale) {
+    iscrizione = undefined;
+    mostra();
+    return;
+  }
   attuale ??= await registrazione.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chiave });
+  if (conn !== collegamento) return;
   const nuova = attuale.toJSON();
-  if (nuova.endpoint === iscrizione?.endpoint) return;
-  iscrizione = nuova;
-  collegamento.saluta();
+  if (manuale || nuova.endpoint !== iscrizione?.endpoint) {
+    iscrizione = nuova;
+    conn.saluta();
+  }
+  errorePush = "";
+  mostra();
 }
 
 $("b-notifiche").addEventListener("click", async () => {
+  if (attesaPush || !registrazione) return;
+  attesaPush = true;
+  errorePush = "";
   try {
-    if ((await Notification.requestPermission()) === "granted") await iscrivi();
-  } catch {
-    $("notifiche").querySelector("p").textContent = "Le notifiche non si sono attivate. Controlla Impostazioni > Notifiche > AronDrop.";
-    return;
+    const permesso = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (permesso === "granted") await iscrivi({ manuale: true });
+  } catch (e) {
+    errorePush = "Registrazione non riuscita (" + (e?.name || "Errore") + "). Riprova con AronDrop aperto dalla Home.";
+  } finally {
+    attesaPush = false;
+    mostra();
   }
-  mostra();
 });
-
 // iOS permette di copiare solo nell'istante del tocco: il codice va chiesto al PC un attimo prima.
 let codiceAltro = null;
 $("installa").addEventListener("toggle", (e) => {
@@ -253,7 +285,7 @@ async function collega(abbinamento) {
     pc.nome = String(detail.nome ?? "PC").slice(0, 40);
     archivio.scrivi("pc", pc);
     mostra();
-    iscrivi().catch(() => {});
+    iscrivi().catch((e) => { errorePush = "Controllo notifiche non riuscito (" + (e?.name || "Errore") + ")."; mostra(); });
   });
   collegamento.addEventListener("messaggio", ({ detail }) => {
     if (detail.t === "appunti" || detail.t === "schede") return risposte.get(detail.t)?.(detail);
@@ -569,9 +601,10 @@ if ("serviceWorker" in navigator) {
     .then(() => navigator.serviceWorker.ready)
     .then((r) => {
       registrazione = r;
+      mostra();
       return collegamento && iscrivi();
     })
-    .catch(() => {});
+    .catch((e) => { errorePush = "Servizio notifiche non disponibile (" + (e?.name || "Errore") + ")."; mostra(); });
 }
 
 await extra15.carica();
