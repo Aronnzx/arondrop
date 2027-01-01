@@ -175,17 +175,17 @@ let errorePush = "";
 let attesaPush = false;
 
 function mostraInviti(collegato) {
-  const possibili = comeApp && "PushManager" in window && "Notification" in window;
+  const possibili = comeApp && (window.pushManager || "PushManager" in window) && "Notification" in window;
   const invito = $("notifiche"), bottone = $("b-notifiche");
   invito.hidden = !(possibili && collegato && collegamento.altro?.vapid);
   if (!invito.hidden) {
     const permesso = Notification.permission;
-    bottone.disabled = attesaPush || !registrazione || permesso === "denied";
-    bottone.textContent = permesso === "default" ? "Attiva notifiche" : "Ricollega notifiche";
+    bottone.disabled = attesaPush;
+    bottone.textContent = permesso === "denied" ? "Come sbloccare" : permesso === "default" ? "Attiva notifiche" : "Ricollega notifiche";
     invito.querySelector("p").textContent = errorePush || (
       permesso === "denied" ? "Notifiche bloccate: apri Impostazioni > Notifiche > AronDrop." :
-      !registrazione ? "Preparazione delle notifiche..." :
-      iscrizione ? "Iscrizione presente. Se non ricevi avvisi, ricollega e prova dal PC." :
+      !registrazione && !window.pushManager ? "Servizio notifiche non pronto. Tocca per verificare." :
+      iscrizione ? (iscrizione.modalita === "diretta" ? "Metodo Apple diretto registrato. Prova dal PC." : "Iscrizione presente. Se non ricevi avvisi, ricollega e prova dal PC.") :
       permesso === "granted" ? "Permesso attivo, iscrizione mancante: tocca Ricollega notifiche." :
       "Ricevi gli avvisi del PC anche quando AronDrop e chiuso."
     );
@@ -198,9 +198,17 @@ function mostraInviti(collegato) {
 async function iscrivi({ manuale = false } = {}) {
   const conn = collegamento;
   const vapid = conn?.altro?.vapid;
-  if (!comeApp || !registrazione || !vapid || !("Notification" in window) || Notification.permission !== "granted") return;
+  if (!comeApp || !vapid || !("Notification" in window) || Notification.permission === "denied" || (!manuale && Notification.permission !== "granted")) return;
   const chiave = daB64(vapid);
-  let attuale = await registrazione.pushManager.getSubscription();
+  let gestore = window.pushManager || registrazione?.pushManager;
+  if (!gestore) throw new Error("Push non pronto");
+  let diretta = gestore === window.pushManager;
+  let attuale = await gestore.getSubscription();
+  if (!manuale && !attuale && diretta && registrazione?.pushManager) {
+    gestore = registrazione.pushManager;
+    diretta = false;
+    attuale = await gestore.getSubscription();
+  }
   const suaChiave = attuale?.options.applicationServerKey;
   if (attuale && suaChiave && (suaChiave.byteLength !== chiave.length || new Uint8Array(suaChiave).some((b, i) => b !== chiave[i]))) {
     iscrizione = undefined;
@@ -213,10 +221,10 @@ async function iscrivi({ manuale = false } = {}) {
     mostra();
     return;
   }
-  attuale ??= await registrazione.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chiave });
+  attuale ??= await gestore.subscribe({ userVisibleOnly: true, applicationServerKey: chiave });
   if (conn !== collegamento) return;
-  const nuova = attuale.toJSON();
-  if (manuale || nuova.endpoint !== iscrizione?.endpoint) {
+  const nuova = { ...attuale.toJSON(), ...(diretta ? { modalita: "diretta" } : {}) };
+  if (manuale || nuova.endpoint !== iscrizione?.endpoint || nuova.modalita !== iscrizione?.modalita) {
     iscrizione = nuova;
     conn.saluta();
   }
@@ -225,12 +233,21 @@ async function iscrivi({ manuale = false } = {}) {
 }
 
 $("b-notifiche").addEventListener("click", async () => {
-  if (attesaPush || !registrazione) return;
+  if (attesaPush) return;
   attesaPush = true;
   errorePush = "";
   try {
-    const permesso = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
-    if (permesso === "granted") await iscrivi({ manuale: true });
+    if (Notification.permission === "denied") {
+      errorePush = "Apri Impostazioni > Notifiche > AronDrop, abilita Consenti notifiche e Schermata di blocco, poi torna qui.";
+    } else if (window.pushManager) {
+      // WebKit supports native declarative registration directly from the window.
+      await iscrivi({ manuale: true });
+    } else if (!registrazione?.pushManager) {
+      errorePush = "Servizio notifiche non pronto. Chiudi e riapri AronDrop dalla Home; non eliminare l'app.";
+    } else {
+      const permesso = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+      if (permesso === "granted") await iscrivi({ manuale: true });
+    }
   } catch (e) {
     errorePush = "Registrazione non riuscita (" + (e?.name || "Errore") + "). Riprova con AronDrop aperto dalla Home.";
   } finally {
