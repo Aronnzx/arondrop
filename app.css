@@ -906,3 +906,41 @@ progress::-moz-progress-bar {
 @media (min-width: 461px) {
   body { padding-top: max(env(safe-area-inset-top), clamp(14px, 3.2vw, 36px)); }
 }
+
+/* AronTab cobalt: superfici compatte e azioni subito disponibili. */
+body { background: #061435; }
+.scena, .corpo-pagina > section {
+  border-radius: 18px;
+  border-color: #5685b755;
+  background: #112b50;
+  box-shadow: 0 8px 24px #020b2080;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.scena { padding: 14px 16px; background: #1d4066; }
+.scena::before, .scena::after { display: none; }
+.connessione-kicker { margin-top: 8px; }
+.corda { max-width: 190px; margin: 0 auto; }
+.stato { margin-top: 0; font-size: 17px; }
+.corpo-pagina { margin-top: 10px; }
+.corpo-pagina > section, .corpo-pagina > section#v-invia { padding: 16px; }
+h2 { font-size: 21px; }
+.pieno, .scena .pieno { background: #246bd0; color: #fff; border-color: #609aff; }
+.scelte > * { background: #1d4066; border-radius: 12px; }
+#extra15 { display: block; margin-top: 14px; padding: 0; border: 1px solid #5685b755; border-radius: 12px; background: #112b50; }
+#extra15 > summary { cursor: pointer; min-height: 48px; padding: 13px; font-weight: 700; color: #d3e6ff; }
+#extra15[open] { padding: 0 12px 12px; }
+#extra15[open] > summary { padding-inline: 0; }
+#extra15 > :not(summary) { margin-top: 10px; }
+#extra15 .extra15-toolbar h2 { font-size: 16px !important; }
+.scena[data-stato="errore"] .connessione-kicker span { background: #ff9aab; box-shadow: 0 0 0 4px #ff9aab33; }
+.scena[data-stato="errore"] .stato { color: #ffd1d8; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+/* Tabler SVG assets (MIT) — local, no external requests */
+#b-invia,#b-file,#b-opzioni,#b-pagina,#b-appunti,#b-schede,#b-aiuto,#b-scansiona,.scelte>label{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#b-invia::before,#b-file::before,#b-opzioni::before,#b-pagina::before,#b-appunti::before,#b-schede::before,#b-aiuto::before,#b-scansiona::before,.scelte>label::before{content:"";display:inline-block;width:15px;height:15px;flex:0 0 15px;background-position:center;background-repeat:no-repeat;background-size:contain;margin:0;opacity:.95}
+#b-invia::before{background-image:url("assets/tabler/send.svg")}#b-file::before,.scelte>label:has(#file)::before{background-image:url("assets/tabler/file-upload.svg")}#b-opzioni::before,#b-aiuto::before{background-image:url("assets/tabler/settings.svg")}#b-pagina::before{background-image:url("assets/tabler/link.svg")}#b-appunti::before{background-image:url("assets/tabler/clipboard.svg")}#b-schede::before{background-image:url("assets/tabler/device-laptop.svg")}#b-scansiona::before{background-image:url("assets/tabler/device-mobile.svg")}.scelte>label:has(#foto)::before,.scelte>label:has(#scatta)::before{background-image:url("assets/tabler/photo.svg")}
+#extra15 input[type=search]{background-image:url("assets/tabler/search.svg");background-repeat:no-repeat;background-position:10px center;background-size:15px;padding-left:33px}
+button:disabled::before{opacity:.55}

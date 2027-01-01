@@ -68,7 +68,7 @@ export class Extra15 {
     for(const f of e.promptFields)f.value="";e.promptOut.value="";
     this.chiudiAnteprima();this.#cartelle("");this.#stato("");await this.#salva(true);
   }
-  #stato(t){this.#e.stato.textContent=t;}
+  #stato(t){this.#e.stato.textContent=t;if(t)this.#e.panel.open=true;}
   voci(voci){
     const r=filtraVoci(voci,this.#filtro,this.#org);
     this.#e.conta.textContent=r.length+" di "+voci.length+" trasferimenti";
@@ -181,7 +181,7 @@ export class Extra15 {
       nodo("small",{textContent:"Composizione locale, senza servizi AI o costi aggiuntivi."}));
     e.previewTitle=nodo("h3");e.previewBody=nodo("div",{className:"extra15-preview-body"});
     e.preview=nodo("section",{className:"extra15-panel extra15-preview",hidden:true},nodo("div",{className:"extra15-toolbar"},e.previewTitle,bottone("Chiudi",()=>this.chiudiAnteprima())),e.previewBody);
-    e.panel=nodo("section",{id:"extra15",className:"extra15"},top,nodo("div",{className:"extra15-actions"},incolla,e.pulsantePC),drop,filtri,organizza,builder,e.preview,e.stato);
+    e.panel=nodo("details",{id:"extra15",className:"extra15"},nodo("summary",{textContent:"Strumenti avanzati"}),top,nodo("div",{className:"extra15-actions"},incolla,e.pulsantePC),drop,filtri,organizza,builder,e.preview,e.stato);
     this.#d.elencoPrima.parentNode.insertBefore(e.panel,this.#d.elencoPrima);this.#cartelle();
   }
   connessione(collegato){this.#e.pulsantePC.disabled=!collegato;}
@@ -193,7 +193,7 @@ export class Extra15 {
     const contenuto=this.#d.contenuto(v.id);if(!contenuto)return this.#stato("File non più disponibile: chiedi al PC di rimandarlo.");
     const tipo=tipoAnteprima(v.tipo,v.nome,contenuto.size);if(!tipo)return this.#stato("Formato non visualizzabile: usa Salva o Condividi.");
     this.chiudiAnteprima();this.#previewId=v.id;const g=this.#generazione,e=this.#e;
-    e.previewTitle.textContent=v.nome;e.preview.hidden=false;
+    e.panel.open=true;e.previewTitle.textContent=v.nome;e.preview.hidden=false;
     const attuale=()=>g===this.#generazione;
     const messaggio=s=>{if(attuale())e.previewBody.replaceChildren(nodo("p",{textContent:s}));};
     if(tipo==="testo"){try{const t=await contenuto.text();if(attuale())e.previewBody.replaceChildren(nodo("pre",{textContent:t}));}catch{messaggio("Lettura non riuscita.");}return;}

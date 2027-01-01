@@ -1,0 +1,1 @@
+Tabler Icons MIT. Source https://github.com/tabler/tabler-icons; revision c85b1d2a4cb0ec82b50c72473d04876f6dcffe42; outline assets; stroke adapted to AronDrop cobalt. No remote dependencies.
